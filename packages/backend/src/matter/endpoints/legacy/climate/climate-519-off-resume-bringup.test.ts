@@ -266,6 +266,43 @@ const tempCalls = () =>
   calls.filter((c) => c.action === "climate.set_temperature");
 
 describe("thermostat off auto-resume (#519)", { timeout: 30_000 }, () => {
+  it("preserves Off on setpoint writes when auto-resume is disabled", async () => {
+    vi.stubEnv("HAMH_DISABLE_AUTO_RESUME_ENTITIES", "*");
+    try {
+      const { endpoint, client } = await mount("off", ["off", "heat"]);
+      calls = [];
+      await remoteWrite(client, endpoint.number, { occupiedHeatingSetpoint: 2450 });
+      expect(modeCalls()).toHaveLength(0);
+      expect(tempCalls()).toHaveLength(1);
+      expect(tempCalls()[0].data).toMatchObject({ temperature: 24.5 });
+      expect(tempCalls()[0].data).not.toHaveProperty("hvac_mode");
+      // biome-ignore lint/suspicious/noExplicitAny: read cluster state
+      expect((endpoint.state as any).thermostat.systemMode).toBe(Thermostat.SystemMode.Off);
+      calls = [];
+      await remoteWrite(client, endpoint.number, { systemMode: Thermostat.SystemMode.Heat });
+      expect(modeCalls()).toHaveLength(1);
+      expect(modeCalls()[0].data).toMatchObject({ hvac_mode: "heat" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("preserves Off on raise/lower for a selected entity", async () => {
+    vi.stubEnv("HAMH_DISABLE_AUTO_RESUME_ENTITIES", `climate.th${counter}`);
+    try {
+      const { endpoint, client } = await mount("off", ["off", "heat"]);
+      calls = [];
+      await raiseLower(client, endpoint.number, Thermostat.SetpointRaiseLowerMode.Heat, 5);
+      expect(modeCalls()).toHaveLength(0);
+      expect(tempCalls()).toHaveLength(1);
+      expect(tempCalls()[0].data).not.toHaveProperty("hvac_mode");
+      // biome-ignore lint/suspicious/noExplicitAny: read cluster state
+      expect((endpoint.state as any).thermostat.systemMode).toBe(Thermostat.SystemMode.Off);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("resumes Cool from a cooling write while Off on a heat+cool device", async () => {
     const { endpoint, client } = await mount("off", [
       "off",

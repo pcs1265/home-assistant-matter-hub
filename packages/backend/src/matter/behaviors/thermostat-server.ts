@@ -12,6 +12,15 @@ import { allowOmittedField } from "./utils/allow-omitted-field.js";
 
 const logger = Logger.get("ThermostatServer");
 
+// Personal fork: "*" disables auto-resume for all thermostats; a comma-
+// separated list disables it for individual HA entity IDs. Empty = upstream.
+function autoResumeDisabled(entityId: string): boolean {
+  const entities = (process.env.HAMH_DISABLE_AUTO_RESUME_ENTITIES ?? "")
+    .split(",")
+    .map((id) => id.trim());
+  return entities.includes("*") || entities.includes(entityId);
+}
+
 import type { HomeAssistantAction } from "../../services/home-assistant/home-assistant-actions.js";
 import { applyPatchState } from "../../utils/apply-patch-state.js";
 import { Temperature } from "../../utils/converters/temperature.js";
@@ -1370,6 +1379,7 @@ export class ThermostatServerBase extends AdaptiveFullFeaturedBase {
     const targetCoolingTemperature = this.features.cooling
       ? (haCoolingTemperature ?? this.state.occupiedCoolingSetpoint)
       : undefined;
+    const autoResumeEnabled = !autoResumeDisabled(entity.entity_id);
     // A stored setpoint read back while Off already carries the nudge.
     const wasOff = this.state.systemMode === Thermostat.SystemMode.Off;
 
@@ -1522,6 +1532,7 @@ export class ThermostatServerBase extends AdaptiveFullFeaturedBase {
         ...(this.features.heating
           ? {
               occupiedHeatingSetpoint:
+                autoResumeEnabled &&
                 systemMode === Thermostat.SystemMode.Off &&
                 (haHeatingTemperature != null ||
                   (!wasOff &&
@@ -1538,6 +1549,7 @@ export class ThermostatServerBase extends AdaptiveFullFeaturedBase {
         ...(this.features.cooling
           ? {
               occupiedCoolingSetpoint:
+                autoResumeEnabled &&
                 systemMode === Thermostat.SystemMode.Off &&
                 (haCoolingTemperature != null ||
                   (!wasOff &&
@@ -2589,8 +2601,15 @@ export class ThermostatServerBase extends AdaptiveFullFeaturedBase {
   // transaction, so writing both setpoints at once resumes exactly once: the
   // first attribute in the write picks the mode (intent is ambiguous while
   // Off, so first-wins is the pinned rule, asserted in the #519 bringup test).
-  private autoResumeFromOff(preferred: SystemMode, source: string): SystemMode {
+  private autoResumeFromOff(
+    preferred: SystemMode,
+    source: string,
+  ): SystemMode | undefined {
     const homeAssistant = this.agent.get(HomeAssistantEntityBehavior);
+    if (autoResumeDisabled(homeAssistant.entityId)) {
+      logger.debug(`${source}: auto-resume disabled; preserving Off`);
+      return undefined;
+    }
     const runtime = getRuntimeState(this, homeAssistant.entityId);
     const resumeMode = this.resumeModeFor(preferred);
     logger.info(
