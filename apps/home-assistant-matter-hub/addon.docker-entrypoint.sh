@@ -110,7 +110,7 @@ resume_entities=$(bashio::config 'disable_auto_resume_entities' '*')
 if [ "$resume_entities" = "null" ]; then
   resume_entities=''
 fi
-export HAMH_DISABLE_AUTO_RESUME_ENTITIES="$resume_entities"
+export PCS_HAMH_DISABLE_AUTO_RESUME_ENTITIES="$resume_entities"
 
 # The app reads an empty port as 0 and would listen on a random one.
 if ! web_port=$(bashio::app.ingress_port) || [ -z "$web_port" ]; then

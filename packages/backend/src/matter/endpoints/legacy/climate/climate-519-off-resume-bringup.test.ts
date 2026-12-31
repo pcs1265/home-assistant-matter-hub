@@ -267,7 +267,7 @@ const tempCalls = () =>
 
 describe("thermostat off auto-resume (#519)", { timeout: 30_000 }, () => {
   it("preserves Off on setpoint writes when auto-resume is disabled", async () => {
-    vi.stubEnv("HAMH_DISABLE_AUTO_RESUME_ENTITIES", "*");
+    vi.stubEnv("PCS_HAMH_DISABLE_AUTO_RESUME_ENTITIES", "*");
     try {
       const { endpoint, client } = await mount("off", ["off", "heat"]);
       calls = [];
@@ -288,7 +288,7 @@ describe("thermostat off auto-resume (#519)", { timeout: 30_000 }, () => {
   });
 
   it("preserves Off on raise/lower for a selected entity", async () => {
-    vi.stubEnv("HAMH_DISABLE_AUTO_RESUME_ENTITIES", `climate.th${counter}`);
+    vi.stubEnv("PCS_HAMH_DISABLE_AUTO_RESUME_ENTITIES", `climate.th${counter}`);
     try {
       const { endpoint, client } = await mount("off", ["off", "heat"]);
       calls = [];

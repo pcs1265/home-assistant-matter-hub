@@ -15,7 +15,7 @@ const logger = Logger.get("ThermostatServer");
 // Personal fork: "*" disables auto-resume for all thermostats; a comma-
 // separated list disables it for individual HA entity IDs. Empty = upstream.
 function autoResumeDisabled(entityId: string): boolean {
-  const entities = (process.env.HAMH_DISABLE_AUTO_RESUME_ENTITIES ?? "")
+  const entities = (process.env.PCS_HAMH_DISABLE_AUTO_RESUME_ENTITIES ?? "")
     .split(",")
     .map((id) => id.trim());
   return entities.includes("*") || entities.includes(entityId);

@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_VERSION: 2.2.0-pcs.1
+  APP_VERSION: 2.2.0-pcs.2
   IMAGE: ghcr.io/pcs1265/home-assistant-matter-hub-addon
 
 jobs:
@@ -38,6 +38,14 @@ jobs:
         run: |
           pnpm run release:version "$APP_VERSION"
           pnpm run build
+      - name: Use runtime Node 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Startup smoke test with auto-resume disabled
+        env:
+          PCS_HAMH_DISABLE_AUTO_RESUME_ENTITIES: "*"
+        run: bash .github/scripts/package-smoke.sh apps/home-assistant-matter-hub/package.tgz
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
