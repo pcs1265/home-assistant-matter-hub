@@ -15,6 +15,32 @@ import { AsyncObservable } from "../../utils/async-observable.js";
 import { transactionIsOffline } from "../../utils/transaction-is-offline.js";
 import { updateEntityState } from "../endpoints/update-entity-state.js";
 
+// A service acknowledgement is not a physical device acknowledgement.
+// Only replay when HA already reports every requested setpoint; otherwise
+// allow the normal state subscription to deliver the eventual device result.
+export function temperatureRequestMatchesState(
+  state: HomeAssistantEntityInformation["state"],
+  data: Record<string, unknown>,
+): boolean {
+  if (state.state === "unknown" || state.state === "unavailable") return false;
+  const keys = ["temperature", "target_temp_low", "target_temp_high"];
+  const requested = keys.filter((key) => Object.hasOwn(data, key));
+  return (
+    requested.length > 0 &&
+    requested.every((key) => {
+      const actual = state.attributes?.[key];
+      const expected = data[key];
+      return (
+        typeof expected === "number" &&
+        Number.isFinite(expected) &&
+        (typeof actual === "number" ||
+          (typeof actual === "string" && actual.trim() !== "")) &&
+        Number(actual) === expected
+      );
+    })
+  );
+}
+
 export class HomeAssistantEntityBehavior extends Behavior {
   static override readonly id = ClusterId.homeAssistantEntity;
   declare state: HomeAssistantEntityBehavior.State;
@@ -50,10 +76,39 @@ export class HomeAssistantEntityBehavior extends Behavior {
 
   override initialize() {
     // Optional: test stubs neither register the service nor define `failed`.
-    const failed = this.env.maybeGet(HomeAssistantActions)?.failed;
-    if (failed) {
-      this.reactTo(failed, this.rollback);
+    const actions = this.env.maybeGet(HomeAssistantActions);
+    if (actions?.failed) {
+      this.reactTo(actions.failed, this.rollback);
     }
+    if (actions?.temperatureSucceeded) {
+      this.reactTo(actions.temperatureSucceeded, this.reconcileTemperature);
+    }
+  }
+
+  private reconcileTemperature(
+    entityId: string,
+    target: string | undefined,
+    data: Record<string, unknown>,
+    seq: number,
+  ) {
+    if (
+      entityId !== this.entityId ||
+      target !== entityId ||
+      !temperatureRequestMatchesState(this.entity.state, data)
+    ) {
+      return;
+    }
+    const actions = this.env.get(HomeAssistantActions);
+    // Recheck after queued endpoint writes, in case a newer command or HA
+    // state arrived while this reconciliation was waiting.
+    updateEntityState(
+      this.endpoint,
+      undefined,
+      (current) =>
+        actions.isLatestCall(entityId, seq) &&
+        current.entity_id === entityId &&
+        temperatureRequestMatchesState(current.state, data),
+    ).catch(() => {});
   }
 
   // #446: the command already returned success, only assertAvailable can

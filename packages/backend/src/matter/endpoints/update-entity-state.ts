@@ -1,5 +1,6 @@
 import type {
   HomeAssistantDeviceRegistry,
+  HomeAssistantEntityInformation,
   HomeAssistantEntityRegistry,
   HomeAssistantEntityState,
 } from "@home-assistant-matter-hub/common";
@@ -44,14 +45,16 @@ export function isDetachedEndpointError(error: unknown): boolean {
  * Without a state the last one is pushed again, which puts every cluster back
  * on what HA reports after a failed call (#446). An empty state means HA
  * removed the entity: it goes unavailable but keeps its last attributes, the
- * behaviors read them without a check.
+ * behaviors read them without a check. A guard can discard a stale replay
+ * after earlier queued writes have completed.
  */
 export function updateEntityState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
+  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
 ): Promise<void> {
   const next = (chains.get(endpoint) ?? Promise.resolve()).then(() =>
-    writeState(endpoint, state),
+    writeState(endpoint, state, shouldWrite),
   );
   // a failed write must not block the next one, keep a settled link
   chains.set(
@@ -160,6 +163,7 @@ function freshTimestamp(previous: string): string {
 async function writeState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
+  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
 ): Promise<void> {
   try {
     await endpoint.construction.ready;
@@ -169,6 +173,7 @@ async function writeState(
   }
   try {
     const current = endpoint.stateOf(HomeAssistantEntityBehavior).entity;
+    if (shouldWrite && !shouldWrite(current)) return;
     await endpoint.setStateOf(HomeAssistantEntityBehavior, {
       entity: {
         ...current,
