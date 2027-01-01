@@ -1,6 +1,5 @@
 import type {
   HomeAssistantDeviceRegistry,
-  HomeAssistantEntityInformation,
   HomeAssistantEntityRegistry,
   HomeAssistantEntityState,
 } from "@home-assistant-matter-hub/common";
@@ -20,6 +19,11 @@ import { HomeAssistantEntityBehavior } from "../behaviors/home-assistant-entity-
 // its later updates. Add a timeout around the write if that ever shows up.
 const chains = new WeakMap<Endpoint, Promise<void>>();
 const logger = Logger.get("UpdateEntityState");
+
+type StateReplayGuard = (current: {
+  readonly entity_id: string;
+  readonly state: { readonly state: string; readonly attributes?: object };
+}) => boolean;
 
 /**
  * Errors a closed, rebuilt or not yet attached endpoint throws on a late
@@ -51,7 +55,7 @@ export function isDetachedEndpointError(error: unknown): boolean {
 export function updateEntityState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
-  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
+  shouldWrite?: StateReplayGuard,
 ): Promise<void> {
   const next = (chains.get(endpoint) ?? Promise.resolve()).then(() =>
     writeState(endpoint, state, shouldWrite),
@@ -163,7 +167,7 @@ function freshTimestamp(previous: string): string {
 async function writeState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
-  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
+  shouldWrite?: StateReplayGuard,
 ): Promise<void> {
   try {
     await endpoint.construction.ready;

@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_VERSION: 2.2.0-pcs.2
+  APP_VERSION: 2.2.0-pcs.3
   IMAGE: ghcr.io/pcs1265/home-assistant-matter-hub-addon
 
 jobs:
@@ -33,7 +33,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:minimum
       - name: Thermostat regression tests
-        run: pnpm --filter @home-assistant-matter-hub/backend exec vitest run src/matter/endpoints/legacy/climate/climate-519-off-resume-bringup.test.ts
+        run: >-
+          pnpm --filter @home-assistant-matter-hub/backend exec vitest run
+          src/matter/endpoints/legacy/climate/climate-519-off-resume-bringup.test.ts
+          src/matter/behaviors/home-assistant-entity-behavior.test.ts
+          src/services/home-assistant/home-assistant-actions.test.ts
       - name: Build application
         run: |
           pnpm run release:version "$APP_VERSION"

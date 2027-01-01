@@ -19,16 +19,17 @@ import { updateEntityState } from "../endpoints/update-entity-state.js";
 // Only replay when HA already reports every requested setpoint; otherwise
 // allow the normal state subscription to deliver the eventual device result.
 export function temperatureRequestMatchesState(
-  state: HomeAssistantEntityInformation["state"],
+  state: { readonly state: string; readonly attributes?: object },
   data: Record<string, unknown>,
 ): boolean {
   if (state.state === "unknown" || state.state === "unavailable") return false;
+  const attributes = state.attributes as Record<string, unknown> | undefined;
   const keys = ["temperature", "target_temp_low", "target_temp_high"];
   const requested = keys.filter((key) => Object.hasOwn(data, key));
   return (
     requested.length > 0 &&
     requested.every((key) => {
-      const actual = state.attributes?.[key];
+      const actual = attributes?.[key];
       const expected = data[key];
       return (
         typeof expected === "number" &&

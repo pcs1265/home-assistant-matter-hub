@@ -87,7 +87,9 @@ describe("temperature reconciliation against reported HA state", () => {
     } as unknown as Endpoint;
 
     let latest = true;
-    const guard = (current: HomeAssistantEntityInformation) =>
+    const guard: NonNullable<Parameters<typeof updateEntityState>[2]> = (
+      current,
+    ) =>
       latest &&
       temperatureRequestMatchesState(current.state, { temperature: 20 });
 
