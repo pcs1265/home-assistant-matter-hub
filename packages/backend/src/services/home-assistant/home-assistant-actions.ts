@@ -149,14 +149,15 @@ export class HomeAssistantActions extends Service {
 
   // A successful temperature call may leave HA's state unchanged. Reconcile
   // only the latest call and let the endpoint use HA's reported state.
-  readonly temperatureSucceeded = Observable<
-    [
-      entityId: string,
-      target: string | undefined,
-      data: Record<string, unknown>,
-      seq: number,
-    ]
-  >();
+  readonly temperatureSucceeded =
+    Observable<
+      [
+        entityId: string,
+        target: string | undefined,
+        data: Record<string, unknown>,
+        seq: number,
+      ]
+    >();
 
   isLatestCall(entityId: string, seq: number): boolean {
     return this.callSeq.get(entityId) === seq;
@@ -257,7 +258,9 @@ export class HomeAssistantActions extends Service {
         try {
           this.temperatureSucceeded.emit(origin, entity_id, data, seq);
         } catch (e) {
-          this.log.debug(`Temperature reconciliation for '${origin}' failed: ${e}`);
+          this.log.debug(
+            `Temperature reconciliation for '${origin}' failed: ${e}`,
+          );
         }
       })
       .catch((error) => {

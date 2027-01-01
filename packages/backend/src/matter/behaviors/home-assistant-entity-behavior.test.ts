@@ -61,17 +61,17 @@ describe("temperature reconciliation against reported HA state", () => {
         { temperature: 20 },
       ),
     ).toBe(false);
-    expect(
-      temperatureRequestMatchesState(state({}), { temperature: 20 }),
-    ).toBe(false);
+    expect(temperatureRequestMatchesState(state({}), { temperature: 20 })).toBe(
+      false,
+    );
     expect(
       temperatureRequestMatchesState(state({ temperature: "" }), {
         temperature: 0,
       }),
     ).toBe(false);
-    expect(
-      temperatureRequestMatchesState(state({ temperature: 20 }), {}),
-    ).toBe(false);
+    expect(temperatureRequestMatchesState(state({ temperature: 20 }), {})).toBe(
+      false,
+    );
   });
 
   it("replays only the reported state and drops a stale queued replay", async () => {

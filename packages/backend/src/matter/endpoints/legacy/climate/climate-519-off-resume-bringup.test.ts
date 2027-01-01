@@ -271,15 +271,21 @@ describe("thermostat off auto-resume (#519)", { timeout: 30_000 }, () => {
     try {
       const { endpoint, client } = await mount("off", ["off", "heat"]);
       calls = [];
-      await remoteWrite(client, endpoint.number, { occupiedHeatingSetpoint: 2450 });
+      await remoteWrite(client, endpoint.number, {
+        occupiedHeatingSetpoint: 2450,
+      });
       expect(modeCalls()).toHaveLength(0);
       expect(tempCalls()).toHaveLength(1);
       expect(tempCalls()[0].data).toMatchObject({ temperature: 24.5 });
       expect(tempCalls()[0].data).not.toHaveProperty("hvac_mode");
       // biome-ignore lint/suspicious/noExplicitAny: read cluster state
-      expect((endpoint.state as any).thermostat.systemMode).toBe(Thermostat.SystemMode.Off);
+      expect((endpoint.state as any).thermostat.systemMode).toBe(
+        Thermostat.SystemMode.Off,
+      );
       calls = [];
-      await remoteWrite(client, endpoint.number, { systemMode: Thermostat.SystemMode.Heat });
+      await remoteWrite(client, endpoint.number, {
+        systemMode: Thermostat.SystemMode.Heat,
+      });
       expect(modeCalls()).toHaveLength(1);
       expect(modeCalls()[0].data).toMatchObject({ hvac_mode: "heat" });
     } finally {
@@ -292,12 +298,19 @@ describe("thermostat off auto-resume (#519)", { timeout: 30_000 }, () => {
     try {
       const { endpoint, client } = await mount("off", ["off", "heat"]);
       calls = [];
-      await raiseLower(client, endpoint.number, Thermostat.SetpointRaiseLowerMode.Heat, 5);
+      await raiseLower(
+        client,
+        endpoint.number,
+        Thermostat.SetpointRaiseLowerMode.Heat,
+        5,
+      );
       expect(modeCalls()).toHaveLength(0);
       expect(tempCalls()).toHaveLength(1);
       expect(tempCalls()[0].data).not.toHaveProperty("hvac_mode");
       // biome-ignore lint/suspicious/noExplicitAny: read cluster state
-      expect((endpoint.state as any).thermostat.systemMode).toBe(Thermostat.SystemMode.Off);
+      expect((endpoint.state as any).thermostat.systemMode).toBe(
+        Thermostat.SystemMode.Off,
+      );
     } finally {
       vi.unstubAllEnvs();
     }
