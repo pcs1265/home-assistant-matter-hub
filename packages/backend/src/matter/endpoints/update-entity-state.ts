@@ -1,6 +1,7 @@
 import type {
   HomeAssistantDeviceRegistry,
   HomeAssistantEntityRegistry,
+  HomeAssistantEntityInformation,
   HomeAssistantEntityState,
 } from "@home-assistant-matter-hub/common";
 import {
@@ -49,9 +50,10 @@ export function isDetachedEndpointError(error: unknown): boolean {
 export function updateEntityState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
+  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
 ): Promise<void> {
   const next = (chains.get(endpoint) ?? Promise.resolve()).then(() =>
-    writeState(endpoint, state),
+    writeState(endpoint, state, shouldWrite),
   );
   // a failed write must not block the next one, keep a settled link
   chains.set(
@@ -160,6 +162,7 @@ function freshTimestamp(previous: string): string {
 async function writeState(
   endpoint: Endpoint,
   state?: HomeAssistantEntityState,
+  shouldWrite?: (current: HomeAssistantEntityInformation) => boolean,
 ): Promise<void> {
   try {
     await endpoint.construction.ready;
@@ -169,6 +172,7 @@ async function writeState(
   }
   try {
     const current = endpoint.stateOf(HomeAssistantEntityBehavior).entity;
+    if (shouldWrite && !shouldWrite(current)) return;
     await endpoint.setStateOf(HomeAssistantEntityBehavior, {
       entity: {
         ...current,

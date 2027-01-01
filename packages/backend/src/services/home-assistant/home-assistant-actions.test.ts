@@ -798,3 +798,61 @@ it.each([
   for (let i = 0; i < 3; i++) actions.call({ action }, "example.target");
   await vi.waitFor(() => expect(calls).toHaveLength(3));
 });
+
+describe("temperature command reconciliation", () => {
+  it("notifies only the latest successful temperature command", async () => {
+    vi.useFakeTimers();
+    try {
+      const pending: Array<(value: unknown) => void> = [];
+      const { actions } = makeActions((message) =>
+        message.type === "call_service"
+          ? new Promise((resolve) => pending.push(resolve))
+          : Promise.resolve({}),
+      );
+      const succeeded = vi.fn();
+      actions.temperatureSucceeded.on(succeeded);
+      actions.call({ action: "climate.set_temperature", data: { temperature: 20 } }, "climate.room");
+      await vi.advanceTimersByTimeAsync(100);
+      actions.call({ action: "climate.set_temperature", data: { temperature: 21 } }, "climate.room");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(pending).toHaveLength(2);
+      pending[0]({});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(succeeded).not.toHaveBeenCalled();
+      pending[1]({});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(succeeded).toHaveBeenCalledExactlyOnceWith(
+        "climate.room", "climate.room", { temperature: 21 }, 2,
+      );
+      expect(actions.isLatestCall("climate.room", 1)).toBe(false);
+      expect(actions.isLatestCall("climate.room", 2)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not notify for a failed temperature call or a non-temperature call", async () => {
+    vi.useFakeTimers();
+    try {
+      const { actions } = makeActions(async (message) => {
+        if (message.type === "call_service" && message.domain === "climate") {
+          throw { code: "service_validation_error" };
+        }
+        return {};
+      });
+      const succeeded = vi.fn();
+      const failed = vi.fn();
+      actions.temperatureSucceeded.on(succeeded);
+      actions.failed.on(failed);
+      actions.call({ action: "climate.set_temperature", data: { temperature: 20 } }, "climate.room");
+      actions.call({ action: "light.turn_on" }, "light.room");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(succeeded).not.toHaveBeenCalled();
+      expect(failed).toHaveBeenCalledExactlyOnceWith(
+        "climate.room", "climate.set_temperature", "climate.room",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

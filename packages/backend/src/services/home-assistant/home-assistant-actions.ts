@@ -147,6 +147,16 @@ export class HomeAssistantActions extends Service {
       [entityId: string, action: string, target: string | undefined]
     >();
 
+  // A successful temperature call may leave HA's state unchanged. Reconcile
+  // only the latest call and let the endpoint use HA's reported state.
+  readonly temperatureSucceeded = Observable<
+    [entityId: string, target: string | undefined, data: Record<string, unknown>, seq: number]
+  >();
+
+  isLatestCall(entityId: string, seq: number): boolean {
+    return this.callSeq.get(entityId) === seq;
+  }
+
   private readonly log: Logger;
   private readonly debounceContext = new DebounceContext(
     this.processAction.bind(this),
@@ -231,7 +241,18 @@ export class HomeAssistantActions extends Service {
       0,
     );
     this.callAction(domain, actionName, data, target, false)
-      .then(() => this.recordTargetResult(origin, false))
+      .then(() => {
+        this.recordTargetResult(origin, false);
+        if (
+          action !== "climate.set_temperature" ||
+          !this.isLatestCall(origin, seq)
+        ) return;
+        try {
+          this.temperatureSucceeded.emit(origin, entity_id, data, seq);
+        } catch (e) {
+          this.log.debug(`Temperature reconciliation for '${origin}' failed: ${e}`);
+        }
+      })
       .catch((error) => {
         // a refusal proves HA is reachable, it resets the count like a success
         this.recordTargetResult(origin, !isHaRefusal(error));
