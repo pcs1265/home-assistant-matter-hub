@@ -150,7 +150,12 @@ export class HomeAssistantActions extends Service {
   // A successful temperature call may leave HA's state unchanged. Reconcile
   // only the latest call and let the endpoint use HA's reported state.
   readonly temperatureSucceeded = Observable<
-    [entityId: string, target: string | undefined, data: Record<string, unknown>, seq: number]
+    [
+      entityId: string,
+      target: string | undefined,
+      data: Record<string, unknown>,
+      seq: number,
+    ]
   >();
 
   isLatestCall(entityId: string, seq: number): boolean {
@@ -246,7 +251,9 @@ export class HomeAssistantActions extends Service {
         if (
           action !== "climate.set_temperature" ||
           !this.isLatestCall(origin, seq)
-        ) return;
+        ) {
+          return;
+        }
         try {
           this.temperatureSucceeded.emit(origin, entity_id, data, seq);
         } catch (e) {

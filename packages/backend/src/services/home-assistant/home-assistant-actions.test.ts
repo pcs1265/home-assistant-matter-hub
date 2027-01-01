@@ -804,16 +804,25 @@ describe("temperature command reconciliation", () => {
     vi.useFakeTimers();
     try {
       const pending: Array<(value: unknown) => void> = [];
-      const { actions } = makeActions((message) =>
+      const { actions, client } = makeActions((message) =>
         message.type === "call_service"
           ? new Promise((resolve) => pending.push(resolve))
           : Promise.resolve({}),
       );
+      // Keep both calls in flight across two debounce windows.
+      (client as unknown as { messageTimeoutMs: number }).messageTimeoutMs =
+        1000;
       const succeeded = vi.fn();
       actions.temperatureSucceeded.on(succeeded);
-      actions.call({ action: "climate.set_temperature", data: { temperature: 20 } }, "climate.room");
+      actions.call(
+        { action: "climate.set_temperature", data: { temperature: 20 } },
+        "climate.room",
+      );
       await vi.advanceTimersByTimeAsync(100);
-      actions.call({ action: "climate.set_temperature", data: { temperature: 21 } }, "climate.room");
+      actions.call(
+        { action: "climate.set_temperature", data: { temperature: 21 } },
+        "climate.room",
+      );
       await vi.advanceTimersByTimeAsync(100);
       expect(pending).toHaveLength(2);
       pending[0]({});
@@ -821,8 +830,12 @@ describe("temperature command reconciliation", () => {
       expect(succeeded).not.toHaveBeenCalled();
       pending[1]({});
       await vi.advanceTimersByTimeAsync(0);
-      expect(succeeded).toHaveBeenCalledExactlyOnceWith(
-        "climate.room", "climate.room", { temperature: 21 }, 2,
+      expect(succeeded).toHaveBeenCalledTimes(1);
+      expect(succeeded).toHaveBeenCalledWith(
+        "climate.room",
+        "climate.room",
+        { temperature: 21 },
+        2,
       );
       expect(actions.isLatestCall("climate.room", 1)).toBe(false);
       expect(actions.isLatestCall("climate.room", 2)).toBe(true);
@@ -836,7 +849,7 @@ describe("temperature command reconciliation", () => {
     try {
       const { actions } = makeActions(async (message) => {
         if (message.type === "call_service" && message.domain === "climate") {
-          throw { code: "service_validation_error" };
+          throw new Error("no such service");
         }
         return {};
       });
@@ -844,12 +857,18 @@ describe("temperature command reconciliation", () => {
       const failed = vi.fn();
       actions.temperatureSucceeded.on(succeeded);
       actions.failed.on(failed);
-      actions.call({ action: "climate.set_temperature", data: { temperature: 20 } }, "climate.room");
+      actions.call(
+        { action: "climate.set_temperature", data: { temperature: 20 } },
+        "climate.room",
+      );
       actions.call({ action: "light.turn_on" }, "light.room");
       await vi.advanceTimersByTimeAsync(100);
       expect(succeeded).not.toHaveBeenCalled();
-      expect(failed).toHaveBeenCalledExactlyOnceWith(
-        "climate.room", "climate.set_temperature", "climate.room",
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(failed).toHaveBeenCalledWith(
+        "climate.room",
+        "climate.set_temperature",
+        "climate.room",
       );
     } finally {
       vi.useRealTimers();

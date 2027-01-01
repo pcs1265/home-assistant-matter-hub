@@ -1,7 +1,7 @@
 import type {
   HomeAssistantDeviceRegistry,
-  HomeAssistantEntityRegistry,
   HomeAssistantEntityInformation,
+  HomeAssistantEntityRegistry,
   HomeAssistantEntityState,
 } from "@home-assistant-matter-hub/common";
 import {
@@ -45,7 +45,8 @@ export function isDetachedEndpointError(error: unknown): boolean {
  * Without a state the last one is pushed again, which puts every cluster back
  * on what HA reports after a failed call (#446). An empty state means HA
  * removed the entity: it goes unavailable but keeps its last attributes, the
- * behaviors read them without a check.
+ * behaviors read them without a check. A guard can discard a stale replay
+ * after earlier queued writes have completed.
  */
 export function updateEntityState(
   endpoint: Endpoint,

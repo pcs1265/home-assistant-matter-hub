@@ -25,14 +25,20 @@ export function temperatureRequestMatchesState(
   if (state.state === "unknown" || state.state === "unavailable") return false;
   const keys = ["temperature", "target_temp_low", "target_temp_high"];
   const requested = keys.filter((key) => Object.hasOwn(data, key));
-  return requested.length > 0 && requested.every((key) => {
-    const actual = state.attributes?.[key];
-    const expected = data[key];
-    return typeof expected === "number" && Number.isFinite(expected) &&
-      (typeof actual === "number" ||
-        (typeof actual === "string" && actual.trim() !== "")) &&
-      Number(actual) === expected;
-  });
+  return (
+    requested.length > 0 &&
+    requested.every((key) => {
+      const actual = state.attributes?.[key];
+      const expected = data[key];
+      return (
+        typeof expected === "number" &&
+        Number.isFinite(expected) &&
+        (typeof actual === "number" ||
+          (typeof actual === "string" && actual.trim() !== "")) &&
+        Number(actual) === expected
+      );
+    })
+  );
 }
 
 export class HomeAssistantEntityBehavior extends Behavior {
@@ -85,15 +91,23 @@ export class HomeAssistantEntityBehavior extends Behavior {
     data: Record<string, unknown>,
     seq: number,
   ) {
-    if (entityId !== this.entityId || target !== entityId ||
-        !temperatureRequestMatchesState(this.entity.state, data)) return;
+    if (
+      entityId !== this.entityId ||
+      target !== entityId ||
+      !temperatureRequestMatchesState(this.entity.state, data)
+    ) {
+      return;
+    }
     const actions = this.env.get(HomeAssistantActions);
     // Recheck after queued endpoint writes, in case a newer command or HA
     // state arrived while this reconciliation was waiting.
-    updateEntityState(this.endpoint, undefined, (current) =>
-      actions.isLatestCall(entityId, seq) &&
-      current.entity_id === entityId &&
-      temperatureRequestMatchesState(current.state, data),
+    updateEntityState(
+      this.endpoint,
+      undefined,
+      (current) =>
+        actions.isLatestCall(entityId, seq) &&
+        current.entity_id === entityId &&
+        temperatureRequestMatchesState(current.state, data),
     ).catch(() => {});
   }
 
